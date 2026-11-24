@@ -16,7 +16,7 @@ export async function submitToNeon(payload) {
   }
 }
 
-export async function fetchNeonStats(surveyType, { dateFrom, dateTo, tbmVisit, lingkup, kabupaten, desa, sekolah, tbm } = {}) {
+export async function fetchNeonStats(surveyType, { dateFrom, dateTo, tbmVisit, lingkup, kabupaten, desa, sekolah, tbm, phase } = {}) {
   try {
     const params = { type: surveyType };
     if (dateFrom) params.dateFrom = dateFrom;
@@ -27,6 +27,7 @@ export async function fetchNeonStats(surveyType, { dateFrom, dateTo, tbmVisit, l
     if (desa) params.desa = desa;
     if (sekolah) params.sekolah = sekolah;
     if (tbm) params.tbm = tbm;
+    if (phase && phase !== 'all') params.phase = phase;
     const response = await axios.get('/api/stats', { params });
     return response.data;
   } catch (error) {
@@ -35,7 +36,7 @@ export async function fetchNeonStats(surveyType, { dateFrom, dateTo, tbmVisit, l
   }
 }
 
-export async function fetchNeonComparison(surveyType, groupBy, { dateFrom, dateTo, tbmVisit, lingkup, kabupaten, desa, sekolah, tbm } = {}) {
+export async function fetchNeonComparison(surveyType, groupBy, { dateFrom, dateTo, tbmVisit, lingkup, kabupaten, desa, sekolah, tbm, phase } = {}) {
   try {
     const params = { type: surveyType, groupBy };
     if (dateFrom) params.dateFrom = dateFrom;
@@ -46,6 +47,7 @@ export async function fetchNeonComparison(surveyType, groupBy, { dateFrom, dateT
     if (desa) params.desa = desa;
     if (sekolah) params.sekolah = sekolah;
     if (tbm) params.tbm = tbm;
+    if (phase && phase !== 'all') params.phase = phase;
     const response = await axios.get('/api/comparison', { params });
     return response.data;
   } catch (error) {
@@ -54,7 +56,7 @@ export async function fetchNeonComparison(surveyType, groupBy, { dateFrom, dateT
   }
 }
 
-export async function fetchNeonCategoricalStats(surveyType, lingkup, { dateFrom, dateTo, tbmVisit, kabupaten, desa, sekolah, tbm } = {}) {
+export async function fetchNeonCategoricalStats(surveyType, lingkup, { dateFrom, dateTo, tbmVisit, kabupaten, desa, sekolah, tbm, phase } = {}) {
   try {
     const params = { type: surveyType, lingkup };
     if (dateFrom) params.dateFrom = dateFrom;
@@ -64,6 +66,7 @@ export async function fetchNeonCategoricalStats(surveyType, lingkup, { dateFrom,
     if (desa) params.desa = desa;
     if (sekolah) params.sekolah = sekolah;
     if (tbm) params.tbm = tbm;
+    if (phase && phase !== 'all') params.phase = phase;
     const response = await axios.get('/api/categorical-stats', { params });
     return response.data;
   } catch (error) {
@@ -72,7 +75,7 @@ export async function fetchNeonCategoricalStats(surveyType, lingkup, { dateFrom,
   }
 }
 
-export async function fetchNeonIndicators(surveyType, lingkup, { dateFrom, dateTo, tbmVisit, kabupaten, desa, sekolah, tbm } = {}) {
+export async function fetchNeonIndicators(surveyType, lingkup, { dateFrom, dateTo, tbmVisit, kabupaten, desa, sekolah, tbm, phase } = {}) {
   try {
     const params = { type: surveyType, lingkup };
     if (dateFrom) params.dateFrom = dateFrom;
@@ -82,6 +85,7 @@ export async function fetchNeonIndicators(surveyType, lingkup, { dateFrom, dateT
     if (desa) params.desa = desa;
     if (sekolah) params.sekolah = sekolah;
     if (tbm) params.tbm = tbm;
+    if (phase && phase !== 'all') params.phase = phase;
     const response = await axios.get('/api/indicators', { params });
     return response.data;
   } catch (error) {
@@ -90,7 +94,7 @@ export async function fetchNeonIndicators(surveyType, lingkup, { dateFrom, dateT
   }
 }
 
-export async function fetchNeonRespondents(surveyType, { dateFrom, dateTo, tbmVisit, lingkup, kabupaten, desa, sekolah, tbm } = {}) {
+export async function fetchNeonRespondents(surveyType, { dateFrom, dateTo, tbmVisit, lingkup, kabupaten, desa, sekolah, tbm, phase } = {}) {
   try {
     const params = { type: surveyType };
     if (dateFrom) params.dateFrom = dateFrom;
@@ -101,6 +105,7 @@ export async function fetchNeonRespondents(surveyType, { dateFrom, dateTo, tbmVi
     if (desa) params.desa = desa;
     if (sekolah) params.sekolah = sekolah;
     if (tbm) params.tbm = tbm;
+    if (phase && phase !== 'all') params.phase = phase;
     const response = await axios.get('/api/respondents', { params });
     return response.data;
   } catch (error) {

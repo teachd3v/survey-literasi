@@ -250,11 +250,31 @@ export async function checkSurveyStatus() {
 }
 
 /**
+ * Helper to fetch with timeout and retry
+ */
+async function fetchWithRetry(url, options = {}, retries = 2, delayMs = 1000) {
+  let lastError;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      return await axios.get(url, { ...options, timeout: 10000 });
+    } catch (err) {
+      lastError = err;
+      if (attempt < retries) {
+        await new Promise(res => setTimeout(res, delayMs * (attempt + 1)));
+      }
+    }
+  }
+  throw lastError;
+}
+
+/**
  * Fetch instrumen from Google Sheets (instrumen sheet)
  */
 export async function fetchInstrumen(sheetName = 'instrumen_literasi') {
+  const cacheKey = `cache_instrumen_${sheetName}`;
+
   try {
-    const response = await axios.get(
+    const response = await fetchWithRetry(
       `${BASE_URL}/${SPREADSHEET_ID}/values/${sheetName}!A:Z`,
       {
         params: { key: API_KEY }
@@ -262,8 +282,12 @@ export async function fetchInstrumen(sheetName = 'instrumen_literasi') {
     );
     
     const rows = response.data.values;
-    if (!rows || rows.length < 2) return null;
-    
+    if (!rows || rows.length < 2) {
+      const cached = typeof localStorage !== 'undefined' ? localStorage.getItem(cacheKey) : null;
+      if (cached) return JSON.parse(cached);
+      return null;
+    }
+
     const headers = rows[0];
     const getIndex = (name) => headers.findIndex(h => h.toLowerCase() === name.toLowerCase());
 
@@ -319,10 +343,30 @@ export async function fetchInstrumen(sheetName = 'instrumen_literasi') {
       });
     });
     
+    // Simpan ke cache lokal sebagai fallback jika jaringan bermasalah
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(cacheKey, JSON.stringify(instrumen));
+      }
+    } catch (e) {
+      console.warn('Gagal menyimpan cache instrumen:', e);
+    }
+
     return instrumen;
   } catch (error) {
     console.error('Error fetching instrumen:', error);
-    throw new Error('Gagal memuat instrumen dari spreadsheet. Pastikan sheet "instrumen" ada dan format sesuai.');
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const cached = localStorage.getItem(cacheKey);
+        if (cached) {
+          console.warn('Menggunakan cache instrumen lokal sebagai fallback.');
+          return JSON.parse(cached);
+        }
+      }
+    } catch (e) {
+      console.warn('Gagal membaca cache lokal:', e);
+    }
+    throw new Error('Gagal memuat instrumen dari spreadsheet. Pastikan koneksi internet stabil atau coba beberapa saat lagi.');
   }
 }
 
@@ -331,13 +375,21 @@ export async function fetchInstrumen(sheetName = 'instrumen_literasi') {
  * Returns: { [kabupaten]: { [desa]: { tbm: string, sekolah: string[] } } }
  */
 export async function fetchIdentityValidation() {
+  const cacheKey = 'cache_identity_validation';
+
   try {
-    const response = await axios.get(
+    const response = await fetchWithRetry(
       `${BASE_URL}/${SPREADSHEET_ID}/values/identity_validation!A:D`,
       { params: { key: API_KEY } }
     );
     const rows = response.data.values;
-    if (!rows || rows.length < 2) return {};
+    if (!rows || rows.length < 2) {
+      if (typeof localStorage !== 'undefined') {
+        const cached = localStorage.getItem(cacheKey);
+        if (cached) return JSON.parse(cached);
+      }
+      return {};
+    }
 
     const result = {};
     rows.slice(1).forEach(row => {
@@ -351,9 +403,29 @@ export async function fetchIdentityValidation() {
         }
       }
     });
+
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(cacheKey, JSON.stringify(result));
+      }
+    } catch (e) {
+      console.warn('Gagal menyimpan cache identity validation:', e);
+    }
+
     return result;
   } catch (error) {
     console.error('Error fetching identity validation:', error);
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const cached = localStorage.getItem(cacheKey);
+        if (cached) {
+          console.warn('Menggunakan cache identity validation lokal sebagai fallback.');
+          return JSON.parse(cached);
+        }
+      }
+    } catch (e) {
+      console.warn('Gagal membaca cache lokal:', e);
+    }
     return {};
   }
 }

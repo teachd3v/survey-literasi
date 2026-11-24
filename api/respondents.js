@@ -1,6 +1,6 @@
 import { getDb } from './_db.js';
 import { respondents, results } from '../src/db/schema.js';
-import { eq, and, ilike } from 'drizzle-orm';
+import { eq, and, ilike, or } from 'drizzle-orm';
 
 function buildFuzzyWhere(column, value) {
   if (!value || value.trim() === '') return null;
@@ -8,9 +8,25 @@ function buildFuzzyWhere(column, value) {
   return ilike(column, fuzzy);
 }
 
-function buildWhere(type, tbmVisit, lingkup, kabupaten, desa, sekolah, tbm) {
+function buildPhaseWhere(column, phase) {
+  if (!phase || phase === 'all') return null;
+  const p = phase.trim().toLowerCase();
+  if (p === 'baseline') {
+    return or(ilike(column, '2026-05%'), ilike(column, '2026-06%'));
+  }
+  if (p === 'endline') {
+    return ilike(column, '2026-11%');
+  }
+  return null;
+}
+
+function buildWhere(type, tbmVisit, lingkup, kabupaten, desa, sekolah, tbm, phase) {
   const conds = [ilike(respondents.surveyType, `%${type.trim()}%`)];
   
+  if (phase && phase !== 'all') {
+    conds.push(buildPhaseWhere(respondents.createdAt, phase));
+  }
+
   if (tbmVisit && tbmVisit !== 'Semua') {
     conds.push(buildFuzzyWhere(respondents.noTbm, tbmVisit));
   }
@@ -52,10 +68,11 @@ export default async function handler(req, res) {
       kabupaten,
       desa,
       sekolah,
-      tbm
+      tbm,
+      phase = 'all'
     } = req.query;
 
-    const where = buildWhere(type, tbmVisit || '', lingkup || 'all', kabupaten || '', desa || '', sekolah || '', tbm || '');
+    const where = buildWhere(type, tbmVisit || '', lingkup || 'all', kabupaten || '', desa || '', sekolah || '', tbm || '', phase);
 
     const rows = await db.select({
       id: respondents.id,

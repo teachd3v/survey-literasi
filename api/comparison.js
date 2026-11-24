@@ -1,6 +1,6 @@
 import { getDb } from './_db.js';
 import { respondents, results } from '../src/db/schema.js';
-import { eq, avg, count, and, ilike, sql } from 'drizzle-orm';
+import { eq, avg, count, and, ilike, sql, or } from 'drizzle-orm';
 
 const VALID_GROUP_BY = ['kabupaten', 'tbm', 'sekolah', 'desa_rt', 'desa_sekolah', 'tbm_sekolah', 'tbm_desa'];
 
@@ -10,10 +10,26 @@ function buildFuzzyWhere(column, value) {
   return ilike(column, fuzzy);
 }
 
-function buildWhere(type, extraCond, tbmVisit, lingkup, kabupaten, desa, sekolah, tbm) {
+function buildPhaseWhere(column, phase) {
+  if (!phase || phase === 'all') return null;
+  const p = phase.trim().toLowerCase();
+  if (p === 'baseline') {
+    return or(ilike(column, '2026-05%'), ilike(column, '2026-06%'));
+  }
+  if (p === 'endline') {
+    return ilike(column, '2026-11%');
+  }
+  return null;
+}
+
+function buildWhere(type, extraCond, tbmVisit, lingkup, kabupaten, desa, sekolah, tbm, phase) {
   const conds = [ilike(respondents.surveyType, `%${type.trim()}%`)];
   if (extraCond) conds.push(extraCond);
   
+  if (phase && phase !== 'all') {
+    conds.push(buildPhaseWhere(respondents.createdAt, phase));
+  }
+
   if (tbmVisit && tbmVisit !== 'Semua') {
     conds.push(buildFuzzyWhere(respondents.noTbm, tbmVisit));
   }
@@ -56,14 +72,15 @@ export default async function handler(req, res) {
       kabupaten: fKabupaten,
       desa: fDesa,
       sekolah: fSekolah,
-      tbm: fTbm
+      tbm: fTbm,
+      phase = 'all'
     } = req.query;
 
     if (!VALID_GROUP_BY.includes(groupBy)) {
       return res.status(400).json({ error: 'Invalid groupBy parameter' });
     }
 
-    const where = buildWhere(type, null, tbmVisit || '', lingkup || 'all', fKabupaten || '', fDesa || '', fSekolah || '', fTbm || '');
+    const where = buildWhere(type, null, tbmVisit || '', lingkup || 'all', fKabupaten || '', fDesa || '', fSekolah || '', fTbm || '', phase);
 
     if (groupBy === 'tbm_sekolah') {
       const raw = await db.select({

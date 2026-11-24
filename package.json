@@ -7,7 +7,13 @@
     "dev": "vite --host",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "pages:dev": "wrangler pages dev --d1=DB=survey-literasi-db",
+    "pages:deploy": "npm run build && wrangler pages deploy dist",
+    "d1:local:schema": "wrangler d1 execute survey-literasi-db --local --file=migration/schema_d1.sql",
+    "d1:remote:schema": "wrangler d1 execute survey-literasi-db --remote --file=migration/schema_d1.sql",
+    "d1:local:seed": "wrangler d1 execute survey-literasi-db --local --file=migration/seed_d1.sql",
+    "d1:remote:seed": "wrangler d1 execute survey-literasi-db --remote --file=migration/seed_d1.sql"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
@@ -41,6 +47,7 @@
     "globals": "^17.5.0",
     "postcss": "^8.5.10",
     "tailwindcss": "^4.2.4",
-    "vite": "^8.0.10"
+    "vite": "^8.0.10",
+    "wrangler": "^4.151.3"
   }
 }

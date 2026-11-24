@@ -1,6 +1,6 @@
 import { getDb } from './_db.js';
 import { respondents, results } from '../src/db/schema.js';
-import { eq, avg, count, and, sql, ilike } from 'drizzle-orm';
+import { eq, avg, count, and, sql, ilike, or } from 'drizzle-orm';
 
 /**
  * Super robust fuzzy filter builder using schema objects
@@ -11,9 +11,25 @@ function buildFuzzyWhere(column, value) {
   return ilike(column, fuzzy);
 }
 
-function buildWhere(type, tbmVisit, lingkup, kabupaten, desa, sekolah, tbm) {
+function buildPhaseWhere(column, phase) {
+  if (!phase || phase === 'all') return null;
+  const p = phase.trim().toLowerCase();
+  if (p === 'baseline') {
+    return or(ilike(column, '2026-05%'), ilike(column, '2026-06%'));
+  }
+  if (p === 'endline') {
+    return ilike(column, '2026-11%');
+  }
+  return null;
+}
+
+function buildWhere(type, tbmVisit, lingkup, kabupaten, desa, sekolah, tbm, phase) {
   const conds = [ilike(respondents.surveyType, `%${type.trim()}%`)];
   
+  if (phase && phase !== 'all') {
+    conds.push(buildPhaseWhere(respondents.createdAt, phase));
+  }
+
   if (tbmVisit && tbmVisit !== 'Semua') {
     conds.push(buildFuzzyWhere(respondents.noTbm, tbmVisit));
   }
@@ -41,6 +57,44 @@ function buildWhere(type, tbmVisit, lingkup, kabupaten, desa, sekolah, tbm) {
   return and(...conds.filter(Boolean));
 }
 
+async function queryPhaseSummary(db, whereClause) {
+  const [totalRes, avgRes, catRes, lingkupRes] = await Promise.all([
+    db.select({ count: count() }).from(respondents).where(whereClause),
+    db.select({ avg: avg(results.weightedAvg) })
+      .from(results)
+      .innerJoin(respondents, eq(results.respondentId, respondents.id))
+      .where(whereClause),
+    db.select({ category: results.category, count: count() })
+      .from(results)
+      .innerJoin(respondents, eq(results.respondentId, respondents.id))
+      .where(whereClause)
+      .groupBy(results.category),
+    db.select({
+      lingkup: respondents.lingkup,
+      avg_score: avg(results.weightedAvg),
+      count: count(),
+    })
+      .from(results)
+      .innerJoin(respondents, eq(results.respondentId, respondents.id))
+      .where(whereClause)
+      .groupBy(respondents.lingkup),
+  ]);
+
+  return {
+    totalResponses: Number(totalRes[0]?.count || 0),
+    avgScore: parseFloat(avgRes[0]?.avg) || 0,
+    categoryDistribution: catRes.reduce((acc, row) => {
+      if (row.category) acc[row.category] = Number(row.count);
+      return acc;
+    }, {}),
+    lingkupStats: lingkupRes.map(row => ({
+      lingkup: row.lingkup,
+      avg_score: parseFloat(row.avg_score) || 0,
+      count: Number(row.count),
+    })),
+  };
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
     return res.status(405).json({ message: 'Method not allowed' });
@@ -55,74 +109,43 @@ export default async function handler(req, res) {
       kabupaten,
       desa,
       sekolah,
-      tbm
+      tbm,
+      phase = 'all'
     } = req.query;
     
-    const where = buildWhere(type, tbmVisit || '', lingkup || 'all', kabupaten || '', desa || '', sekolah || '', tbm || '');
+    const where = buildWhere(type, tbmVisit || '', lingkup || 'all', kabupaten || '', desa || '', sekolah || '', tbm || '', phase);
+    const whereBaseline = buildWhere(type, tbmVisit || '', lingkup || 'all', kabupaten || '', desa || '', sekolah || '', tbm || '', 'baseline');
+    const whereEndline = buildWhere(type, tbmVisit || '', lingkup || 'all', kabupaten || '', desa || '', sekolah || '', tbm || '', 'endline');
 
-    // Step 1: Baseline match (Survey Type + Lingkup ONLY)
-    const baselineWhere = and(
+    // Step 1: Diagnostic match (Survey Type + Lingkup ONLY)
+    const diagnosticWhere = and(
       ilike(respondents.surveyType, `%${type.trim()}%`),
       lingkup && lingkup !== 'all' ? ilike(respondents.lingkup, `%${lingkup.trim()}%`) : sql`1=1`
     );
     
-    const [totalRes, baselineRes] = await Promise.all([
-      db.select({ count: count() }).from(respondents).where(where),
-      db.select({ count: count() }).from(respondents).where(baselineWhere)
+    const [activeSummary, baselineSummary, endlineSummary, diagnosticRes] = await Promise.all([
+      queryPhaseSummary(db, where),
+      queryPhaseSummary(db, whereBaseline),
+      queryPhaseSummary(db, whereEndline),
+      db.select({ count: count() }).from(respondents).where(diagnosticWhere)
     ]);
 
-    const totalResponses = Number(totalRes[0].count);
-    const baselineCount = Number(baselineRes[0].count);
-
-    if (totalResponses === 0) {
-      return res.status(200).json({
-        totalResponses: 0,
-        avgScore: 0,
-        categoryDistribution: {},
-        lingkupStats: [],
-        debug: { 
-          params: req.query, 
-          baselineCount,
-          status: 'Filtered out'
-        }
-      });
-    }
-
-    const [avgRes, catRes, lingkupRes] = await Promise.all([
-      db.select({ avg: avg(results.weightedAvg) })
-        .from(results)
-        .innerJoin(respondents, eq(results.respondentId, respondents.id))
-        .where(where),
-
-      db.select({ category: results.category, count: count() })
-        .from(results)
-        .innerJoin(respondents, eq(results.respondentId, respondents.id))
-        .where(where)
-        .groupBy(results.category),
-
-      db.select({
-        lingkup: respondents.lingkup,
-        avg_score: avg(results.weightedAvg),
-        count: count(),
-      })
-        .from(results)
-        .innerJoin(respondents, eq(results.respondentId, respondents.id))
-        .where(where)
-        .groupBy(respondents.lingkup),
-    ]);
+    const baselineCount = Number(diagnosticRes[0]?.count || 0);
 
     return res.status(200).json({
-      totalResponses,
-      avgScore: parseFloat(avgRes[0].avg) || 0,
-      categoryDistribution: catRes.reduce((acc, row) => {
-        if (row.category) acc[row.category] = Number(row.count);
-        return acc;
-      }, {}),
-      lingkupStats: lingkupRes.map(row => ({
-        lingkup: row.lingkup,
-        avg_score: parseFloat(row.avg_score) || 0,
-        count: Number(row.count),
-      })),
+      totalResponses: activeSummary.totalResponses,
+      avgScore: activeSummary.avgScore,
+      categoryDistribution: activeSummary.categoryDistribution,
+      lingkupStats: activeSummary.lingkupStats,
+      phaseTrend: {
+        baseline: baselineSummary,
+        endline: endlineSummary,
+      },
+      debug: activeSummary.totalResponses === 0 ? {
+        params: req.query,
+        baselineCount,
+        status: 'Filtered out'
+      } : undefined
     });
 
   } catch (error) {

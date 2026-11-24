@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "survey-literasi",
+  "pages_build_output_dir": "./dist",
+  "compatibility_date": "2026-03-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "survey-literasi-db",
+      "database_id": "7854214e-b914-4679-aa1f-0c8f1679dd93"
+    }
+  ]
+}

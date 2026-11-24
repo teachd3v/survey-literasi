@@ -1,8 +1,9 @@
-import { pgTable, serial, text, integer, timestamp, uuid, boolean, numeric } from 'drizzle-orm/pg-core';
+import { sqliteTable, text, integer, real } from 'drizzle-orm/sqlite-core';
+import { sql } from 'drizzle-orm';
 
 // Tabel Identitas Responden (Dinamis)
-export const respondents = pgTable('respondents', {
-  id: uuid('id').primaryKey().defaultRandom(),
+export const respondents = sqliteTable('respondents', {
+  id: text('id').primaryKey().$defaultFn(() => crypto.randomUUID()),
   surveyType: text('survey_type').notNull(), // 'literasi' | 'minatbaca'
   lingkup: text('lingkup').notNull(),
   nama: text('nama').notNull(),
@@ -13,28 +14,27 @@ export const respondents = pgTable('respondents', {
   rt: text('rt'),
   rw: text('rw'),
   noTbm: text('no_tbm').default('Tidak pernah'),
-  createdAt: timestamp('created_at').defaultNow(),
+  createdAt: text('created_at').default(sql`(CURRENT_TIMESTAMP)`),
 });
 
 // Tabel Jawaban Per Item
-export const answers = pgTable('answers', {
-  id: serial('id').primaryKey(),
-  respondentId: uuid('respondent_id').references(() => respondents.id, { onDelete: 'cascade' }),
+export const answers = sqliteTable('answers', {
+  id: integer('id', { mode: 'number' }).primaryKey({ autoIncrement: true }),
+  respondentId: text('respondent_id').references(() => respondents.id, { onDelete: 'cascade' }),
   questionCode: text('question_code').notNull(),
   value: integer('value').notNull(),
 });
 
 // Tabel Hasil Kalkulasi
-export const results = pgTable('results', {
-  respondentId: uuid('respondent_id').primaryKey().references(() => respondents.id, { onDelete: 'cascade' }),
-  totalScore: numeric('total_score', { precision: 10, scale: 2 }),
-  weightedAvg: numeric('weighted_avg', { precision: 10, scale: 2 }),
+export const results = sqliteTable('results', {
+  respondentId: text('respondent_id').primaryKey().references(() => respondents.id, { onDelete: 'cascade' }),
+  totalScore: real('total_score'),
+  weightedAvg: real('weighted_avg'),
   category: text('category'),
 });
 
 // Tabel Settings/Konfigurasi
-export const settings = pgTable('settings', {
+export const settings = sqliteTable('settings', {
   key: text('key').primaryKey(),
   value: text('value').notNull(),
 });
-

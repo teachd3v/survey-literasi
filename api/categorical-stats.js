@@ -1,11 +1,23 @@
 import { getDb } from './_db.js';
 import { respondents, answers } from '../src/db/schema.js';
-import { eq, and, count, ilike, sql } from 'drizzle-orm';
+import { eq, and, count, ilike, sql, or } from 'drizzle-orm';
 
 function buildFuzzyWhere(column, value) {
   if (!value || value.trim() === '') return null;
   const fuzzy = '%' + value.trim().replace(/[^a-zA-Z0-9]/g, '%') + '%';
   return ilike(column, fuzzy);
+}
+
+function buildPhaseWhere(column, phase) {
+  if (!phase || phase === 'all') return null;
+  const p = phase.trim().toLowerCase();
+  if (p === 'baseline') {
+    return or(ilike(column, '2026-05%'), ilike(column, '2026-06%'));
+  }
+  if (p === 'endline') {
+    return ilike(column, '2026-11%');
+  }
+  return null;
 }
 
 export default async function handler(req, res) {
@@ -22,7 +34,8 @@ export default async function handler(req, res) {
       kabupaten,
       desa,
       sekolah,
-      tbm
+      tbm,
+      phase = 'all'
     } = req.query;
 
     console.log('DEBUG: Categorical API Query:', JSON.stringify(req.query, null, 2));
@@ -35,6 +48,9 @@ export default async function handler(req, res) {
     conds.push(buildFuzzyWhere(respondents.surveyType, type));
     conds.push(buildFuzzyWhere(respondents.lingkup, lingkup));
     
+    if (phase && phase !== 'all') {
+      conds.push(buildPhaseWhere(respondents.createdAt, phase));
+    }
     if (tbmVisit && tbmVisit !== 'Semua') {
       conds.push(ilike(respondents.noTbm, `%${tbmVisit.trim()}%`));
     }

@@ -28,3 +28,7 @@ reference_files/
 .vercel
 .env*.local
 .env
+
+# Cloudflare
+.wrangler
+_worker.bundle

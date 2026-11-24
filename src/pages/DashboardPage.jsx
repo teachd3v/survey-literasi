@@ -2,6 +2,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronDown, ChevronRight, LayoutDashboard, Database, Info, Filter, ArrowLeft, MapPin, School, Home, RefreshCw, Search, Users } from 'lucide-react';
 import StatCard from '../components/dashboard/StatCard';
+import BaselineEndlineTrend from '../components/dashboard/BaselineEndlineTrend';
 import LingkupComparison from '../components/dashboard/LingkupComparison';
 import IndicatorRadar from '../components/dashboard/IndicatorRadar';
 import CategoricalInsight from '../components/dashboard/CategoricalInsight';
@@ -27,6 +28,7 @@ export default function DashboardPage() {
   });
 
   const [tbmVisitFilter, setTbmVisitFilter] = useState('Semua');
+  const [filterPhase, setFilterPhase] = useState('all');
 
   // Filters
   const [filterLingkup, setFilterLingkup] = useState('all');
@@ -42,7 +44,7 @@ export default function DashboardPage() {
     fetchSurveySettings().then(setSurveySettings).catch(console.error);
   }, []);
 
-  const loadData = async (type, tbmVisit, fLingkup, fKab, fDesa, fSek, fTbm) => {
+  const loadData = async (type, tbmVisit, fLingkup, fKab, fDesa, fSek, fTbm, fPhase = filterPhase) => {
     setLoading(true);
     setError(null);
     try {
@@ -52,7 +54,8 @@ export default function DashboardPage() {
         kabupaten: fKab?.trim() || '', 
         desa: fDesa?.trim() || '', 
         sekolah: fSek?.trim() || '',
-        tbm: fTbm?.trim() || ''
+        tbm: fTbm?.trim() || '',
+        phase: fPhase || 'all'
       };
       
       const promises = [fetchNeonStats(type, params)];
@@ -109,8 +112,8 @@ export default function DashboardPage() {
 
 
   useEffect(() => {
-    loadData(surveyType, tbmVisitFilter, filterLingkup, filterKabupaten, filterDesa, filterSekolah, filterTbm);
-  }, [surveyType, tbmVisitFilter, filterLingkup, filterKabupaten, filterDesa, filterSekolah, filterTbm]);
+    loadData(surveyType, tbmVisitFilter, filterLingkup, filterKabupaten, filterDesa, filterSekolah, filterTbm, filterPhase);
+  }, [surveyType, tbmVisitFilter, filterLingkup, filterKabupaten, filterDesa, filterSekolah, filterTbm, filterPhase]);
 
   // Unified Sync for Detail Tabs
   useEffect(() => {
@@ -337,6 +340,17 @@ export default function DashboardPage() {
     return { label: 'Perlu Intervensi', color: 'bg-red-500' };
   };
 
+  const activeFiltersLabel = useMemo(() => {
+    const parts = [];
+    if (filterLingkup !== 'all') parts.push(filterLingkup.toUpperCase());
+    if (filterKabupaten) parts.push(filterKabupaten);
+    if (filterDesa) parts.push(filterDesa);
+    if (filterSekolah) parts.push(filterSekolah);
+    if (filterTbm) parts.push(filterTbm);
+    if (surveyType === 'minatbaca' && tbmVisitFilter !== 'Semua') parts.push(`Kunjungan TBM: ${tbmVisitFilter}`);
+    return parts.length > 0 ? parts.join(' • ') : 'Semua Wilayah & Lingkup';
+  }, [filterLingkup, filterKabupaten, filterDesa, filterSekolah, filterTbm, surveyType, tbmVisitFilter]);
+
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center">
@@ -414,6 +428,19 @@ export default function DashboardPage() {
         <div className="bg-white rounded-[2.5rem] border border-slate-200 p-8 shadow-lg shadow-slate-200/50 mb-8 space-y-6">
           <div className="flex flex-col lg:flex-row gap-6 items-start lg:items-center flex-wrap">
             <div className="flex flex-col">
+              <span className="font-black text-[10px] uppercase tracking-widest text-slate-400 block mb-1 ml-1">Tahap Pengukuran</span>
+              <select
+                value={filterPhase}
+                onChange={e => setFilterPhase(e.target.value)}
+                className="px-4 py-2.5 rounded-xl border border-slate-200 font-bold text-sm text-slate-700 bg-slate-50 focus:outline-none focus:border-sky-300 transition-all cursor-pointer"
+              >
+                <option value="all">Semua Tahap (Gabungan)</option>
+                <option value="baseline">Baseline (Mei – Juni 2026)</option>
+                <option value="endline">Endline (November 2026)</option>
+              </select>
+            </div>
+
+            <div className="flex flex-col">
               <span className="font-black text-[10px] uppercase tracking-widest text-slate-400 block mb-1 ml-1">{surveyType === 'literasi' ? 'Ekosistem' : 'Lingkup Jenjang'}</span>
               <select value={filterLingkup} onChange={e => { setFilterLingkup(e.target.value); setFilterKabupaten(''); setFilterDesa(''); setFilterSekolah(''); setFilterTbm(''); }} className="px-4 py-2.5 rounded-xl border border-slate-200 font-bold text-sm text-slate-700 bg-slate-50 focus:outline-none focus:border-sky-300 transition-all cursor-pointer">
                 <option value="all">Semua {surveyType === 'literasi' ? 'Ekosistem' : 'Jenjang'}</option>
@@ -470,10 +497,43 @@ export default function DashboardPage() {
           </div>
         </div>
 
+        {/* Grafik Perbandingan Tren Baseline vs Endline di Paling Atas Dashboard */}
+        <BaselineEndlineTrend
+          phaseTrend={stats?.phaseTrend}
+          surveyType={surveyType}
+          activePhase={filterPhase}
+          onSelectPhase={setFilterPhase}
+          activeFiltersLabel={activeFiltersLabel}
+        />
+
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-12">
-          <StatCard title="Total Responden" value={stats?.totalResponses || 0} icon="users" subtitle="Sampel data masuk" />
-          <StatCard title="Indeks" value={stats?.avgScore?.toFixed(2) || '0.00'} icon="chart" subtitle={surveyType === 'minatbaca' ? 'Skala 5.00' : 'Skala 4.00'} color="sky" numericValue={stats?.avgScore || 0} />
-          <StatCard title="Kategori Dominan" value={dominantCategory(stats?.categoryDistribution)} icon="award" subtitle="Berdasarkan sebaran" color="emerald" />
+          <StatCard
+            title={`Total Responden ${filterPhase === 'baseline' ? '(Baseline)' : filterPhase === 'endline' ? '(Endline)' : ''}`}
+            value={stats?.totalResponses || 0}
+            icon="users"
+            subtitle={filterPhase === 'baseline' ? 'Mei – Juni 2026' : filterPhase === 'endline' ? 'November 2026' : 'Sampel data masuk'}
+            compareValue={filterPhase === 'endline' ? (stats?.phaseTrend?.baseline?.totalResponses ?? null) : null}
+            compareLabel={filterPhase === 'endline' ? 'Baseline' : null}
+          />
+          <StatCard
+            title={`Indeks ${filterPhase === 'baseline' ? 'Baseline' : filterPhase === 'endline' ? 'Endline' : 'Rata-rata'}`}
+            value={stats?.avgScore?.toFixed(2) || '0.00'}
+            icon="chart"
+            subtitle={surveyType === 'minatbaca' ? 'Skala 5.00' : 'Skala 4.00'}
+            color="sky"
+            numericValue={stats?.avgScore || 0}
+            compareValue={stats?.phaseTrend?.baseline?.totalResponses > 0 && filterPhase !== 'baseline' ? parseFloat(stats.phaseTrend.baseline.avgScore.toFixed(2)) : null}
+            compareLabel="Baseline (Mei-Jun)"
+          />
+          <StatCard
+            title="Kategori Dominan"
+            value={dominantCategory(stats?.categoryDistribution)}
+            icon="award"
+            subtitle="Berdasarkan sebaran"
+            color="emerald"
+            compareValue={stats?.phaseTrend?.baseline?.totalResponses > 0 && filterPhase !== 'baseline' ? dominantCategory(stats.phaseTrend.baseline.categoryDistribution) : null}
+            compareLabel="Baseline"
+          />
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
@@ -481,7 +541,11 @@ export default function DashboardPage() {
             <div className="lg:col-span-2">
               <div className="bg-white rounded-[2.5rem] border border-slate-200 p-8 shadow-2xl shadow-slate-200/50 h-full">
                 <div className="mb-8"><h3 className="text-2xl font-black text-slate-900 uppercase tracking-tight">Capaian per {surveyType === 'minatbaca' ? 'Jenjang' : 'Ekosistem'}</h3></div>
-                <LingkupComparison data={stats?.lingkupStats || []} />
+                <LingkupComparison
+                  data={stats?.lingkupStats || []}
+                  compareData={filterPhase === 'endline' ? (stats?.phaseTrend?.baseline?.lingkupStats || []) : null}
+                  compareLabel={filterPhase === 'endline' ? 'Baseline (Mei-Jun)' : null}
+                />
               </div>
             </div>
           )}
@@ -677,7 +741,7 @@ export default function DashboardPage() {
         {filterLingkup === 'all' && (
           <div className="bg-white rounded-[2.5rem] border border-slate-200 p-8 shadow-2xl shadow-slate-200/50 mb-8">
             <div className="mb-8"><h3 className="text-2xl font-black text-slate-900 uppercase tracking-tight">Perbandingan Lokasi</h3></div>
-            <ComparisonChart surveyType={surveyType} tbmVisit={tbmVisitFilter} />
+            <ComparisonChart surveyType={surveyType} tbmVisit={tbmVisitFilter} phase={filterPhase} />
           </div>
         )}
 
@@ -692,9 +756,9 @@ export default function DashboardPage() {
               ))}
             </div>
           </div>
-          <IndicatorRadar key={`${activeLingkup}-${surveyType}`} lingkup={activeLingkup} surveyType={surveyType} onDataLoaded={setRadarClusters} kabupaten={filterKabupaten} desa={filterDesa} sekolah={filterSekolah} tbm={filterTbm} tbmVisit={tbmVisitFilter} />
+          <IndicatorRadar key={`${activeLingkup}-${surveyType}-${filterPhase}`} lingkup={activeLingkup} surveyType={surveyType} onDataLoaded={setRadarClusters} kabupaten={filterKabupaten} desa={filterDesa} sekolah={filterSekolah} tbm={filterTbm} tbmVisit={tbmVisitFilter} phase={filterPhase} />
           <div className="mt-12 pt-12 border-t border-slate-100">
-            <CategoricalInsight key={`${activeLingkup}-${surveyType}-insight`} lingkup={activeLingkup} surveyType={surveyType} onDataLoaded={setCategoricalData} kabupaten={filterKabupaten} desa={filterDesa} sekolah={filterSekolah} tbm={filterTbm} tbmVisit={tbmVisitFilter} />
+            <CategoricalInsight key={`${activeLingkup}-${surveyType}-${filterPhase}-insight`} lingkup={activeLingkup} surveyType={surveyType} onDataLoaded={setCategoricalData} kabupaten={filterKabupaten} desa={filterDesa} sekolah={filterSekolah} tbm={filterTbm} tbmVisit={tbmVisitFilter} phase={filterPhase} />
           </div>
           <QualitativeAdvice surveyType={surveyType} lingkup={activeLingkup} clusters={radarClusters} categoricalData={categoricalData} />
         </div>
