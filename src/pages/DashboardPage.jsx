@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronDown, ChevronRight, LayoutDashboard, Database, Info, Filter, ArrowLeft, MapPin, School, Home, RefreshCw, Search, Users } from 'lucide-react';
+import { ChevronDown, ChevronRight, LayoutDashboard, Database, Info, Filter, ArrowLeft, MapPin, School, Home, RefreshCw, Search, Users, RotateCcw } from 'lucide-react';
 import StatCard from '../components/dashboard/StatCard';
 import BaselineEndlineTrend from '../components/dashboard/BaselineEndlineTrend';
 import LingkupComparison from '../components/dashboard/LingkupComparison';
@@ -137,6 +137,7 @@ export default function DashboardPage() {
     setSurveyType(type);
     const defaultLingkup = type === 'minatbaca' ? 'SD KELAS 1-3' : 'SEKOLAH';
     setActiveLingkup(defaultLingkup);
+    setFilterPhase('all');
     setTbmVisitFilter('Semua');
     setFilterLingkup('all');
     setFilterKabupaten('');
@@ -145,6 +146,20 @@ export default function DashboardPage() {
     setFilterTbm('');
     setRadarClusters([]);
     setCategoricalData([]);
+    setExpandedRows(new Set());
+    setSelectedRespondents(new Set());
+  };
+
+  const hasActiveFilters = filterPhase !== 'all' || filterLingkup !== 'all' || filterKabupaten !== '' || filterDesa !== '' || filterSekolah !== '' || filterTbm !== '' || tbmVisitFilter !== 'Semua';
+
+  const handleResetFilters = () => {
+    setFilterPhase('all');
+    setTbmVisitFilter('Semua');
+    setFilterLingkup('all');
+    setFilterKabupaten('');
+    setFilterDesa('');
+    setFilterSekolah('');
+    setFilterTbm('');
     setExpandedRows(new Set());
     setSelectedRespondents(new Set());
   };
@@ -492,6 +507,20 @@ export default function DashboardPage() {
               <div className="flex flex-col">
                 <span className="font-black text-[10px] uppercase tracking-widest text-slate-400 block mb-1 ml-1">Kunjungan TBM</span>
                 <select value={tbmVisitFilter} onChange={e => setTbmVisitFilter(e.target.value)} className="px-4 py-2.5 rounded-xl border border-emerald-200 font-bold text-sm text-emerald-700 bg-emerald-50 focus:outline-none focus:border-emerald-400 transition-all cursor-pointer"><option value="Semua">Semua Data TBM</option><option value="Tidak pernah">Tidak pernah</option><option value="Pernah">Pernah</option><option value="Sering">Sering</option></select>
+              </div>
+            )}
+
+            {hasActiveFilters && (
+              <div className="flex flex-col lg:ml-auto">
+                <span className="font-black text-[10px] uppercase tracking-widest text-transparent select-none hidden lg:block mb-1">Reset</span>
+                <button
+                  onClick={handleResetFilters}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 font-black text-xs uppercase tracking-widest transition-all cursor-pointer shadow-sm active:scale-95"
+                  title="Kembalikan semua filter ke awal"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" strokeWidth={2.5} />
+                  Reset Filter
+                </button>
               </div>
             )}
           </div>
