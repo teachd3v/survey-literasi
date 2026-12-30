@@ -1,4 +1,4 @@
-import { getDb, jsonResponse, errorResponse, getQueryParams, buildFuzzyWhere, buildPhaseWhere } from './_db.js';
+import { getDb, jsonResponse, errorResponse, getQueryParams, buildExactSurveyTypeWhere, buildExactLingkupWhere, buildFuzzyWhere, buildPhaseWhere } from './_db.js';
 import { respondents, answers } from '../../src/db/schema.js';
 import { eq, and, count, like } from 'drizzle-orm';
 
@@ -24,8 +24,8 @@ export async function onRequestGet(context) {
     }
 
     const conds = [];
-    conds.push(buildFuzzyWhere(respondents.surveyType, type));
-    conds.push(buildFuzzyWhere(respondents.lingkup, lingkup));
+    conds.push(buildExactSurveyTypeWhere(respondents.surveyType, type));
+    conds.push(buildExactLingkupWhere(respondents.lingkup, lingkup));
     
     if (phase && phase !== 'all') {
       conds.push(buildPhaseWhere(respondents.createdAt, phase));
@@ -70,7 +70,7 @@ export async function onRequestGet(context) {
       });
     });
 
-    return jsonResponse(result);
+    return jsonResponse(result, 200, { 'Cache-Control': 'public, max-age=60, s-maxage=120' });
 
   } catch (error) {
     console.error('SERVER ERROR (Categorical Stats):', error);

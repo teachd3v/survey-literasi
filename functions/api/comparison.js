@@ -1,11 +1,11 @@
-import { getDb, jsonResponse, errorResponse, getQueryParams, buildFuzzyWhere, buildPhaseWhere } from './_db.js';
+import { getDb, jsonResponse, errorResponse, getQueryParams, buildExactSurveyTypeWhere, buildExactLingkupWhere, buildFuzzyWhere, buildPhaseWhere } from './_db.js';
 import { respondents, results } from '../../src/db/schema.js';
-import { eq, avg, count, and, like } from 'drizzle-orm';
+import { eq, avg, count, and } from 'drizzle-orm';
 
 const VALID_GROUP_BY = ['kabupaten', 'tbm', 'sekolah', 'desa_rt', 'desa_sekolah', 'tbm_sekolah', 'tbm_desa'];
 
 function buildWhere(type, extraCond, tbmVisit, lingkup, kabupaten, desa, sekolah, tbm, phase) {
-  const conds = [like(respondents.surveyType, `%${type.trim()}%`)];
+  const conds = [buildExactSurveyTypeWhere(respondents.surveyType, type)];
   if (extraCond) conds.push(extraCond);
   
   if (phase && phase !== 'all') {
@@ -17,7 +17,7 @@ function buildWhere(type, extraCond, tbmVisit, lingkup, kabupaten, desa, sekolah
   }
   
   if (lingkup && lingkup !== 'all') {
-    conds.push(buildFuzzyWhere(respondents.lingkup, lingkup));
+    conds.push(buildExactLingkupWhere(respondents.lingkup, lingkup));
   }
   
   if (kabupaten && kabupaten.trim() !== '') {
@@ -79,7 +79,9 @@ export async function onRequestGet(context) {
           sekolah: r.sekolah || 'Responden Umum',
           avg_score: parseFloat(r.avg_score) || 0,
           count: Number(r.count),
-        })).filter(r => r.count > 0)
+        })).filter(r => r.count > 0),
+        200,
+        { 'Cache-Control': 'public, max-age=60, s-maxage=120' }
       );
     }
 
@@ -105,7 +107,9 @@ export async function onRequestGet(context) {
           rw: r.rw || '',
           avg_score: parseFloat(r.avg_score) || 0,
           count: Number(r.count),
-        })).filter(r => r.count > 0)
+        })).filter(r => r.count > 0),
+        200,
+        { 'Cache-Control': 'public, max-age=60, s-maxage=120' }
       );
     }
 
@@ -134,7 +138,9 @@ export async function onRequestGet(context) {
             count: Number(r.count),
           }))
           .filter(r => r.count > 0)
-          .sort((a, b) => b.avg_score - a.avg_score)
+          .sort((a, b) => b.avg_score - a.avg_score),
+        200,
+        { 'Cache-Control': 'public, max-age=60, s-maxage=120' }
       );
     }
 
@@ -159,7 +165,9 @@ export async function onRequestGet(context) {
             count: Number(r.count),
           }))
           .filter(r => r.count > 0)
-          .sort((a, b) => b.avg_score - a.avg_score)
+          .sort((a, b) => b.avg_score - a.avg_score),
+        200,
+        { 'Cache-Control': 'public, max-age=60, s-maxage=120' }
       );
     }
 
@@ -189,7 +197,9 @@ export async function onRequestGet(context) {
           count: Number(r.count),
         }))
         .filter(r => r.count > 0)
-        .sort((a, b) => b.avg_score - a.avg_score)
+        .sort((a, b) => b.avg_score - a.avg_score),
+      200,
+      { 'Cache-Control': 'public, max-age=60, s-maxage=120' }
     );
 
   } catch (error) {

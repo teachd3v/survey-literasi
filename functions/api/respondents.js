@@ -1,9 +1,9 @@
-import { getDb, jsonResponse, errorResponse, getQueryParams, buildFuzzyWhere, buildPhaseWhere } from './_db.js';
+import { getDb, jsonResponse, errorResponse, getQueryParams, buildExactSurveyTypeWhere, buildExactLingkupWhere, buildFuzzyWhere, buildPhaseWhere } from './_db.js';
 import { respondents, results } from '../../src/db/schema.js';
-import { eq, and, like } from 'drizzle-orm';
+import { eq, and } from 'drizzle-orm';
 
 function buildWhere(type, tbmVisit, lingkup, kabupaten, desa, sekolah, tbm, phase) {
-  const conds = [like(respondents.surveyType, `%${type.trim()}%`)];
+  const conds = [buildExactSurveyTypeWhere(respondents.surveyType, type)];
   
   if (phase && phase !== 'all') {
     conds.push(buildPhaseWhere(respondents.createdAt, phase));
@@ -14,7 +14,7 @@ function buildWhere(type, tbmVisit, lingkup, kabupaten, desa, sekolah, tbm, phas
   }
   
   if (lingkup && lingkup !== 'all') {
-    conds.push(buildFuzzyWhere(respondents.lingkup, lingkup));
+    conds.push(buildExactLingkupWhere(respondents.lingkup, lingkup));
   }
   
   if (kabupaten && kabupaten.trim() !== '') {

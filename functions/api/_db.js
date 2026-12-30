@@ -1,6 +1,6 @@
 import { drizzle } from 'drizzle-orm/d1';
 import * as schema from '../../src/db/schema.js';
-import { like, or } from 'drizzle-orm';
+import { eq, gte, lt, and, like } from 'drizzle-orm';
 
 let dbCache = null;
 
@@ -10,6 +10,16 @@ export function getDb(env) {
   }
   // Return drizzle instance bound to D1
   return drizzle(env.DB, { schema });
+}
+
+export function buildExactSurveyTypeWhere(column, value) {
+  if (!value || value.trim() === '') return null;
+  return eq(column, value.trim().toLowerCase());
+}
+
+export function buildExactLingkupWhere(column, value) {
+  if (!value || value.trim() === '' || value.trim().toLowerCase() === 'all') return null;
+  return eq(column, value.trim().replace(/\s+/g, ' ').toUpperCase());
 }
 
 export function buildFuzzyWhere(column, value) {
@@ -28,10 +38,10 @@ export function buildPhaseWhere(column, phase) {
   if (!phase || phase === 'all') return null;
   const p = phase.trim().toLowerCase();
   if (p === 'baseline') {
-    return or(like(column, '2026-05%'), like(column, '2026-06%'));
+    return and(gte(column, '2026-05-01'), lt(column, '2026-07-01'));
   }
   if (p === 'endline') {
-    return like(column, '2026-11%');
+    return and(gte(column, '2026-11-01'), lt(column, '2026-12-01'));
   }
   return null;
 }
